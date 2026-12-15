@@ -85,6 +85,19 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 .year button:last-child{border-radius:0 10px 10px 0;border-left:0}
 .year button:disabled{color:var(--muted);opacity:.52;cursor:default}
 @media(max-width:540px),(max-height:410px){.year label{margin-bottom:3px}.years{gap:5px}}
+.highlight{position:relative;isolation:isolate;color:var(--text);font-weight:600}
+.highlight::before{content:"";position:absolute;inset:-4px -9px;background:#eaf2ff;border-radius:8px;z-index:-1}
+.dark .highlight::before{background:#243a55}
+.highlight b{font-size:1.16em;font-weight:750;color:#154888;user-select:all;-webkit-user-select:all;cursor:text}
+.dark .highlight b{color:#b9dbff}
+@media(max-width:820px),(max-height:510px){
+ .highlight::before{inset:-2px -5px;border-radius:5px}
+ .highlight b{font-size:1.08em}
+}
+@media(max-height:510px) and (max-width:459px),(max-height:280px){
+ .highlight::before{inset:-1px -4px}
+ .highlight b{font-size:1em}
+}
 </style>
 <main>
 <section>
@@ -119,10 +132,10 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 </nav>
 <aside aria-live="polite" aria-atomic="true">
 <header>Tax breakdown <span id="years"></span></header>
-<div>Basic · 1%<b id="basic"></b></div>
-<div>SEF · 1%<b id="sef"></b></div>
+<div class="highlight">Basic · 1%<b id="basic"></b></div>
+<div class="highlight">SEF · 1%<b id="sef"></b></div>
 <div class="sum">Basic + SEF<b id="sum"></b></div>
-<div>Less paid<b id="paid"></b></div>
+<div class="highlight">Total paid<b id="paid"></b></div>
 <footer><output id="status"></output><strong id="amount"></strong><small id="note"></small></footer>
 </aside>
 </main>
