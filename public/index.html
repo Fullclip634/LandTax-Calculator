@@ -2,6 +2,12 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="/icon-192.png">
+<meta name="theme-color" content="#146854">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Land Tax">
 <title>Land Tax Calculator</title>
 <script>
 function applyTheme(dark){
@@ -88,7 +94,7 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 .highlight{position:relative;isolation:isolate;color:var(--text);font-weight:600}
 .highlight::before{content:"";position:absolute;inset:-4px -9px;background:#eaf2ff;border-radius:8px;z-index:-1}
 .dark .highlight::before{background:#243a55}
-.highlight b{font-size:1.16em;font-weight:750;color:#154888;user-select:all;-webkit-user-select:all;cursor:text}
+.highlight b{font-size:1.16em;font-weight:750;color:#154888}
 .dark .highlight b{color:#b9dbff}
 @media(max-width:820px),(max-height:510px){
  .highlight::before{inset:-2px -5px;border-radius:5px}
@@ -98,10 +104,20 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
  .highlight::before{inset:-1px -4px}
  .highlight b{font-size:1em}
 }
+#install{position:relative}
+#install.ready:after{content:'';position:absolute;right:2px;top:2px;width:7px;height:7px;background:var(--accent);border-radius:50%;border:1px solid var(--card)}
+dialog{width:min(390px,93vw);padding:20px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--text);line-height:1.5}
+dialog::backdrop{background:#07182570}
+dialog p{margin:12px 0;color:var(--muted)}
+#availability{color:var(--accent);font-weight:600}
+#prompt{background:var(--accent);color:var(--card);padding:12px;width:100%}
+[hidden]{display:none!important}
+@media(max-width:360px),(min-width:460px) and (max-width:620px),(min-width:860px) and (max-width:930px){h1{font-size:15px}header div{gap:3px}header button{width:28px;height:30px}}
 </style>
 <main>
 <section>
 <header><h1>Land Tax Calculator</h1><div>
+<button id="install" title="Install and offline access" aria-label="Install and offline access"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg></button>
 <button id="reset" title="Reset" aria-label="Reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg></button>
 <button id="theme" aria-label="Switch theme">
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 1 1 11 3.2 7 7 0 0 0 20.8 13Z"/></svg>
@@ -139,6 +155,59 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 <footer><output id="status"></output><strong id="amount"></strong><small id="note"></small></footer>
 </aside>
 </main>
+<dialog id="guide" aria-labelledby="guideTitle">
+<header><b id="guideTitle">Offline access</b><button id="closeGuide" aria-label="Close">×</button></header>
+<p id="availability" role="status">Preparing offline access…</p>
+<button id="prompt" hidden>Install Land Tax Calculator</button>
+<div id="instructions" style="display:block">
+<p><b>Android</b><br>In Chrome, open ⋮ → Add to Home screen → Install.</p>
+<p><b>iPhone or iPad</b><br>In Safari, tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p>
+<p><b>Computer</b><br>Use the browser’s Install option if available, or Add to Dock in Safari.</p>
+<p>Open the installed app once while online and check for the green dot before disconnecting.</p>
+</div>
+</dialog>
+<script>
+(()=>{
+ const get=id=>document.getElementById(id)
+ const guide=get('guide'),install=get('install'),promptButton=get('prompt')
+ let pending
+ const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone
+ function refresh(){
+  promptButton.hidden=!pending||installed()
+  get('instructions').hidden=!!installed()
+ }
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  pending=event
+  refresh()
+ })
+ window.addEventListener('appinstalled',()=>{pending=null;guide.close()})
+ install.onclick=()=>{refresh();guide.showModal()}
+ get('closeGuide').onclick=()=>guide.close()
+ promptButton.onclick=async()=>{
+  if(!pending)return
+  const event=pending
+  pending=null
+  refresh()
+  guide.close()
+  try{await event.prompt()}catch{guide.showModal()}
+ }
+ async function prepare(){
+  try{
+   if(!('serviceWorker' in navigator))throw Error()
+   await navigator.serviceWorker.register('/sw.js')
+   await navigator.serviceWorker.ready
+   if(!await caches.match('/'))throw Error()
+   get('availability').textContent='Ready offline on this device.'
+   install.classList.add('ready')
+   install.title='Ready offline · Installation options'
+  }catch{
+   get('availability').textContent='Offline access unavailable. Open the site online in a regular browser window and reload.'
+  }
+ }
+ prepare()
+})()
+</script>
 <script>
 const $=id=>document.getElementById(id)
 function syncTheme(){
