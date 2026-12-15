@@ -76,6 +76,15 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 @media(max-height:510px) and (max-width:459px),(max-height:280px){
  body{--space:6px;--gap:4px;--height:31px}aside{gap:3px}strong{font-size:21px}
 }
+.years{gap:8px}
+.year{flex:1;display:grid;grid-template-columns:minmax(24px,1fr) minmax(48px,1.85fr) minmax(24px,1fr);gap:0}
+.year label{grid-column:1/-1;margin-bottom:5px}
+.year input{padding:0;text-align:center;border-radius:0;position:relative;z-index:1;font-size:16px}
+.year button{height:var(--height);border:1px solid var(--line);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font:500 20px/1 system-ui}
+.year button:first-of-type{border-radius:10px 0 0 10px;border-right:0}
+.year button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.year button:disabled{color:var(--muted);opacity:.52;cursor:default}
+@media(max-width:540px),(max-height:410px){.year label{margin-bottom:3px}.years{gap:5px}}
 </style>
 <main>
 <section>
@@ -85,7 +94,19 @@ small{display:block;color:var(--muted);font-size:13px;font-weight:400}
 <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 13A9 9 0 1 1 11 3.2 7 7 0 0 0 20.8 13Z"/></svg>
 <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
 </button></div></header>
-<div><label>From year<input inputmode="numeric" placeholder="YYYY"></label><label>To year<input inputmode="numeric" placeholder="YYYY"></label></div>
+<div class="years">
+<div class="year">
+<label for="fromYear">From year</label>
+<button aria-label="Decrease from year">−</button>
+<input id="fromYear" maxlength="4" inputmode="numeric" placeholder="YYYY">
+<button aria-label="Increase from year">+</button>
+</div>
+<div class="year">
+<label for="toYear">To year</label>
+<button aria-label="Decrease to year">−</button>
+<input id="toYear" maxlength="4" inputmode="numeric" placeholder="YYYY">
+<button aria-label="Increase to year">+</button>
+</div></div>
 <label class="money">Assessed value (A.V.)<input inputmode="decimal" placeholder="0.00"></label>
 <label class="money">Total paid<input inputmode="decimal" placeholder="0.00"></label>
 </section>
@@ -148,6 +169,12 @@ function update(){
  const diff=sum===null||paid===null?null:sum-paid
  const errors=[!year(a),!year(b)||valid&&!count,!!v&&rate===null,!!t&&paid===null]
  inputs.forEach((i,k)=>i.setAttribute('aria-invalid',String(errors[k])))
+ for(const field of [start,end]){
+  for(const dir of [-1,1]){
+   const button=dir<0?field.previousElementSibling:field.nextElementSibling
+   button.disabled=stepValue(field,dir)===null
+  }
+ }
  $('years').textContent=count?count+(count===1?' year':' years'):'Check years'
  $('basic').textContent=$('sef').textContent=peso(basic)
  $('sum').textContent=peso(sum)
@@ -171,10 +198,97 @@ function reset(){
  av.value=total.value=''
  update()
 }
+function stepValue(field,dir){
+ const other=field===start?end:start
+ const year=x=>/^[1-9]\d{3}$/.test(x.value)
+ const base=year(field)?Number(field.value):year(other)?Number(other.value):new Date().getFullYear()
+ const n=base+dir
+ if(n<1000||n>9999)return null
+ if(year(other)&&((field===start&&dir>0&&n>Number(other.value))||
+                  (field===end&&dir<0&&n<Number(other.value))))return null
+ return n
+}
+function stepYear(field,dir){
+ const n=stepValue(field,dir)
+ if(n===null)return
+ field.value=String(n)
+ target(field)
+ field.select()
+ update()
+}
+let timer
+function stopRepeat(){clearTimeout(timer)}
+window.addEventListener('blur',stopRepeat)
+document.addEventListener('visibilitychange',stopRepeat)
+for(const field of [start,end]){
+ for(const dir of [-1,1]){
+  const btn=dir<0?field.previousElementSibling:field.nextElementSibling
+  let repeated=false
+  btn.onpointerdown=e=>{
+   if(e.button!==0||!e.isPrimary)return
+   stopRepeat()
+   repeated=false
+   btn.setPointerCapture(e.pointerId)
+   function repeat(){
+    if(btn.disabled)return
+    repeated=true
+    stepYear(field,dir)
+    timer=setTimeout(repeat,115)
+   }
+   timer=setTimeout(repeat,420)
+  }
+  btn.onpointerup=btn.onpointercancel=btn.onlostpointercapture=stopRepeat
+  btn.oncontextmenu=e=>e.preventDefault()
+  btn.onclick=e=>{if(!repeated||!e.detail)stepYear(field,dir)}
+ }
+}
+// Map the caret by counting digits and the decimal point, excluding grouping commas.
+function formatMoney(field,finish=false){
+ const raw=field.value.replaceAll(',','')
+ if(!raw||!/^\d*(?:\.\d{0,2})?$/.test(raw))return
+ const pos=field.value.slice(0,field.selectionStart).replaceAll(',','').length
+ const [whole,frac]=raw.split('.')
+ const digits=(whole||'0').replace(/^0+(?=\d)/,'')
+ const grouped=BigInt(digits).toLocaleString('en-US')
+ const tail=finish?'.'+(frac||'').padEnd(2,'0'):frac===undefined?'':'.'+frac
+ field.value=grouped+tail
+ let caret=0,remaining=Math.max(0,pos+digits.length-whole.length)
+ while(remaining&&caret<field.value.length){
+  if(field.value[caret++]!==',')remaining--
+ }
+ field.setSelectionRange(caret,caret)
+}
+function skipComma(field,forward){
+ const {selectionStart:l,selectionEnd:r,value}=field
+ if(l!==r)return
+ if(forward&&value[l]===',')field.setSelectionRange(l,l+2)
+ if(!forward&&value[l-1]===',')field.setSelectionRange(Math.max(0,l-2),l)
+}
 inputs.forEach((i,k)=>{
- i.addEventListener('input',update)
+ if(k>=2){
+  i.onblur=()=>{formatMoney(i,true);update()}
+  i.onbeforeinput=e=>{
+   if(e.inputType==='deleteContentBackward')skipComma(i,false)
+   if(e.inputType==='deleteContentForward')skipComma(i,true)
+  }
+  i.onpaste=e=>{
+   const text=e.clipboardData.getData('text/plain').trim()
+   e.preventDefault()
+   if(cents(text)===null)return
+   i.setRangeText(text.replaceAll(',',''),i.selectionStart,i.selectionEnd,'end')
+   formatMoney(i)
+   update()
+  }
+ }
+ i.addEventListener('input',()=>{if(k>=2)formatMoney(i);update()})
  i.onfocus=()=>{target(i);i.select()}
- i.onkeydown=e=>{if(e.key==='Enter') inputs[k+1]?inputs[k+1].focus():i.blur()}
+ i.onkeydown=e=>{
+  if(e.key==='Enter')inputs[k+1]?inputs[k+1].focus():i.blur()
+  if(k<2&&['ArrowUp','ArrowDown'].includes(e.key)){
+   e.preventDefault()
+   stepYear(i,e.key==='ArrowUp'?1:-1)
+  }
+ }
 })
 $('pad').onmousedown=e=>e.preventDefault()
 $('pad').onclick=e=>{
@@ -186,8 +300,9 @@ $('pad').onclick=e=>{
   return
  }
  const field=current
- let left=field.selectionStart,right=field.selectionEnd
  field.focus()
+ if(key==='Backspace')skipComma(field,false)
+ let left=field.selectionStart,right=field.selectionEnd
  if(key==='Clear')field.value=''
  else{
   if(key==='Backspace'&&left===right)left=Math.max(0,left-1)
@@ -199,6 +314,7 @@ $('pad').onclick=e=>{
   }
   field.setRangeText(insert,left,right,'end')
  }
+ if(field===av||field===total)formatMoney(field)
  update()
 }
 $('reset').onclick=reset
