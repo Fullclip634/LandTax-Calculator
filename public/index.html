@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Land Tax Calculator</title>
+<style>
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(ellipse at top left,#e0efe4,transparent 60%),#f4f4ea;color:#183b32;font:15px system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;min-height:100dvh;padding:12px}
+main{background:white;border-radius:30px;padding:14px;display:grid;grid-template-columns:1.08fr 1fr;width:min(850px,100%);box-shadow:0 25px 65px #183b3224,0 3px 8px #183b3209}
+section,aside{display:flex;flex-direction:column;justify-content:space-between;padding:30px;gap:23px}
+header,div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:clamp(19px,2.6vw,25px);letter-spacing:-.9px;margin:0}
+button{display:flex;align-items:center;gap:5px;background:#eff5ef;color:#21644e;border:0;padding:9px 12px;border-radius:22px;font-weight:600;cursor:pointer}
+button:hover{background:#d8eddf}
+label{display:block;flex:1;color:#405950;font-size:14px;font-weight:600;position:relative}
+input{display:block;width:100%;border:1px solid #ccd9d2;background:#fafbf9;color:#15392e;border-radius:12px;padding:13px;margin-top:7px;font:600 19px system-ui}
+input:focus{outline:3px solid #aee5c4;border-color:#267c57;background:white}
+input[aria-invalid=true]{border-color:#b74124}
+.money input{padding-left:36px}
+.money:after{content:'₱';position:absolute;bottom:15px;left:14px;font-size:18px;color:#638077}
+aside{background:#103e33;color:white;border-radius:20px;position:relative;isolation:isolate;overflow:hidden;padding-bottom:88px;gap:15px;font-variant-numeric:tabular-nums}
+aside header{font-weight:650;font-size:18px}
+span{background:#d3f5af;color:#183f31;padding:5px 11px;border-radius:30px;font-size:13px}
+aside div{color:#c8ded6}
+b{color:white;font-weight:600;overflow-wrap:anywhere;text-align:right}
+.sum{border-top:1px dashed #ffffff50;padding-top:15px}
+footer{border-top:1px solid #ffffff35;padding-top:16px;color:#d3f5af;font-weight:600}
+strong{display:block;font-size:36px;letter-spacing:-1px;overflow-wrap:anywhere}
+small{font-size:13px;font-weight:500;color:white}
+#fields{width:100%;height:80px;position:absolute;bottom:0;left:0;z-index:-1}
+@media(max-width:760px),(max-height:550px){
+main{padding:8px;border-radius:22px}section,aside{padding:16px;gap:12px}aside{padding-bottom:52px;gap:9px}#fields{height:48px}input{padding:9px;font-size:17px;margin-top:4px}.money:after{bottom:10px}strong{font-size:28px}button{padding:7px 9px}header,div{gap:6px}aside header{font-size:16px}.sum,footer{padding-top:9px}}
+@media(max-width:590px) and (orientation:portrait),(max-width:459px){
+main{grid-template-columns:1fr;max-width:435px}section,aside{padding:clamp(10px,2.5vh,22px);gap:clamp(8px,2vh,18px)}aside{padding-bottom:clamp(40px,8vh,75px);gap:clamp(6px,1.5vh,14px)}#fields{height:7vh}h1{font-size:clamp(18px,5.4vw,23px)}}
+@media(max-height:640px) and (max-width:590px),(max-height:410px){
+body{padding:4px;font-size:14px}section,aside{padding:10px;gap:6px}label,small{font-size:12px}input{padding:7px;margin-top:3px;font-size:16px}.money:after{bottom:7px}strong{font-size:24px}.sum,footer{padding-top:6px}aside{padding-bottom:31px}#fields{height:29px}h1{font-size:17px}button{font-size:12px;padding:6px}span{font-size:12px}}
+@media(max-height:510px) and (max-width:459px),(max-height:280px){
+section,aside{gap:3px;padding:6px}#fields{display:none}input{padding:4px}.money:after{bottom:4px}main{padding:4px}strong{font-size:21px}}
+</style>
+<main>
+<section>
+<header><h1>Land Tax Calculator</h1><button id="reset"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset</button></header>
+<div><label>From year<input inputmode="numeric" placeholder="YYYY"></label><label>To year<input inputmode="numeric" placeholder="YYYY"></label></div>
+<label class="money">Annual A.V. for Basic and SEF<input inputmode="decimal" placeholder="0.00"></label>
+<label class="money">Total paid<input inputmode="decimal" placeholder="0.00"></label>
+</section>
+<aside aria-live="polite" aria-atomic="true">
+<header>Tax breakdown <span id="years"></span></header>
+<div>Basic<b id="basic"></b></div>
+<div>SEF<b id="sef"></b></div>
+<div class="sum">Basic + SEF<b id="sum"></b></div>
+<div>Less paid<b id="paid"></b></div>
+<footer><output id="status"></output><strong id="amount"></strong><small id="note"></small></footer>
+<svg id="fields" viewBox="0 0 360 80" preserveAspectRatio="none" aria-hidden="true">
+<circle cx="282" cy="34" r="21" fill="#ffda8c"/>
+<path fill="#5e9977" d="M0 26Q70 0 189 46Q290 12 360 32V80H0"/>
+<path fill="#34745c" d="M0 38Q83 18 253 80H0"/>
+<path fill="#91bc75" d="M65 80Q216 33 360 40V80"/>
+<path fill="#428663" d="M130 80Q239 42 360 44V80"/>
+<path fill="#26654d" d="M0 50Q130 39 360 76V80H0"/>
+<path fill="none" stroke="#bce792" opacity=".65" d="M190 80Q280 47 360 48M260 80Q313 55 360 53M310 80Q343 61 360 60M0 58Q74 52 194 73M0 68Q56 61 137 80"/>
+</svg>
+</aside>
+</main>
+<script>
+const $=id=>document.getElementById(id)
+const inputs=[...document.querySelectorAll('input')]
+const [start,end,av,total]=inputs
+function cents(s){
+ if(!/^(?=.*\d)(?:\d+|\d{1,3}(?:,\d{3})+)?(?:\.\d{0,2})?$/.test(s))return null
+ const [whole,fraction='']=s.replaceAll(',','').split('.')
+ return BigInt(whole+fraction.padEnd(2,'0'))
+}
+function peso(n){
+ if(n===null)return '—'
+ if(n<0n)return '−'+peso(-n)
+ return '₱'+(n/100n).toLocaleString('en-US')+'.'+String(n%100n).padStart(2,'0')
+}
+function update(){
+ const [a,b,v,t]=inputs.map(i=>i.value.trim())
+ const year=s=>/^[1-9]\d{3}$/.test(s)
+ const valid=year(a)&&year(b)
+ const count=valid&&b>=a?Number(b)-Number(a)+1:0
+ const rate=cents(v),paid=cents(t)
+ const basic=count&&rate!==null?rate*BigInt(count):null
+ const sum=basic===null?null:basic*2n
+ const diff=sum===null||paid===null?null:sum-paid
+ const errors=[!year(a),!year(b)||valid&&!count,!!v&&rate===null,!!t&&paid===null]
+ inputs.forEach((i,k)=>i.setAttribute('aria-invalid',String(errors[k])))
+ $('years').textContent=count?count+(count===1?' year':' years'):'Check years'
+ $('basic').textContent=$('sef').textContent=peso(basic)
+ $('sum').textContent=peso(sum)
+ $('paid').textContent=peso(paid)
+ $('amount').textContent=peso(diff)
+ $('status').textContent=diff===null?'Difference':diff>0n?'Discount':diff<0n?'Penalty':'Exact payment'
+ $('status').parentElement.style.color=diff<0n?'#ffbf97':'#d3f5af'
+ $('note').textContent=!valid?'Use four digits for each year.':!count?'End year must be at least '+a+'.':errors.some(Boolean)?'Use positive amounts or zero, up to 2 decimals.':!v?'Enter the annual A.V.':!t?'Enter the total paid.':'Basic + SEF − total paid'
+}
+function reset(){
+ start.value=end.value=String(new Date().getFullYear())
+ av.value=total.value=''
+ update()
+}
+inputs.forEach((i,k)=>{
+ i.addEventListener('input',update)
+ i.onfocus=()=>i.select()
+ i.onkeydown=e=>{if(e.key==='Enter') inputs[k+1]?inputs[k+1].focus():i.blur()}
+})
+$('reset').onclick=reset
+reset()
+</script>
+</html>
