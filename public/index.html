@@ -36,18 +36,39 @@ main{grid-template-columns:1fr;max-width:435px}section,aside{padding:clamp(10px,
 body{padding:4px;font-size:14px}section,aside{padding:10px;gap:6px}label,small{font-size:12px}input{padding:7px;margin-top:3px;font-size:16px}.money:after{bottom:7px}strong{font-size:24px}.sum,footer{padding-top:6px}aside{padding-bottom:31px}#fields{height:29px}h1{font-size:17px}button{font-size:12px;padding:6px}span{font-size:12px}}
 @media(max-height:510px) and (max-width:459px),(max-height:280px){
 section,aside{gap:3px;padding:6px}#fields{display:none}input{padding:4px}.money:after{bottom:4px}main{padding:4px}strong{font-size:21px}}
+#pad{display:none}
+@media(min-width:960px) and (min-height:510px), (min-width:860px) and (min-height:460px) and (pointer:fine){
+ main{width:min(1080px,100%);grid-template-columns:1.13fr .78fr 1.1fr}
+ section,aside{padding-inline:clamp(16px,2vw,28px)}
+ h1{font-size:clamp(19px,2vw,23px)}
+ #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:30px 22px 30px 0}
+ #pad button{border-radius:12px;justify-content:center;background:#f1f5f1;color:#183b32;font-size:19px;padding:6px;box-shadow:0 2px #dce5df}
+ #pad button:hover{background:#d8eddf}
+ #pad button:active{transform:translateY(2px);box-shadow:none}
+ #pad .action{font-size:14px;background:#e1ede6}
+ #pad #next{grid-column:span 2;background:#21644e;color:white}
+ #pad #next:hover{background:#103e33}
+ input[data-current]{border-color:#267c57;background:#f4fcf5}
+}
 </style>
 <main>
 <section>
 <header><h1>Land Tax Calculator</h1><button id="reset"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>Reset</button></header>
 <div><label>From year<input inputmode="numeric" placeholder="YYYY"></label><label>To year<input inputmode="numeric" placeholder="YYYY"></label></div>
-<label class="money">Annual A.V. for Basic and SEF<input inputmode="decimal" placeholder="0.00"></label>
+<label class="money">Assessed value (A.V.)<input inputmode="decimal" placeholder="0.00"></label>
 <label class="money">Total paid<input inputmode="decimal" placeholder="0.00"></label>
 </section>
+<nav id="pad" aria-label="Number pad">
+<button>7</button><button>8</button><button>9</button>
+<button>4</button><button>5</button><button>6</button>
+<button>1</button><button>2</button><button>3</button>
+<button>.</button><button>0</button><button aria-label="Backspace">⌫</button>
+<button class="action">Clear</button><button class="action" id="next">Next →</button>
+</nav>
 <aside aria-live="polite" aria-atomic="true">
 <header>Tax breakdown <span id="years"></span></header>
-<div>Basic<b id="basic"></b></div>
-<div>SEF<b id="sef"></b></div>
+<div>Basic · 1%<b id="basic"></b></div>
+<div>SEF · 1%<b id="sef"></b></div>
 <div class="sum">Basic + SEF<b id="sum"></b></div>
 <div>Less paid<b id="paid"></b></div>
 <footer><output id="status"></output><strong id="amount"></strong><small id="note"></small></footer>
@@ -81,7 +102,9 @@ function update(){
  const year=s=>/^[1-9]\d{3}$/.test(s)
  const valid=year(a)&&year(b)
  const count=valid&&b>=a?Number(b)-Number(a)+1:0
- const rate=cents(v),paid=cents(t)
+ const assessed=cents(v),paid=cents(t)
+ // Round each annual 1% share to the nearest centavo.
+ const rate=assessed===null?null:(assessed+50n)/100n
  const basic=count&&rate!==null?rate*BigInt(count):null
  const sum=basic===null?null:basic*2n
  const diff=sum===null||paid===null?null:sum-paid
@@ -94,18 +117,51 @@ function update(){
  $('amount').textContent=peso(diff)
  $('status').textContent=diff===null?'Difference':diff>0n?'Discount':diff<0n?'Penalty':'Exact payment'
  $('status').parentElement.style.color=diff<0n?'#ffbf97':'#d3f5af'
- $('note').textContent=!valid?'Use four digits for each year.':!count?'End year must be at least '+a+'.':errors.some(Boolean)?'Use positive amounts or zero, up to 2 decimals.':!v?'Enter the annual A.V.':!t?'Enter the total paid.':'Basic + SEF − total paid'
+ $('note').textContent=!valid?'Use four digits for each year.':!count?'End year must be at least '+a+'.':errors.some(Boolean)?'Use positive amounts or zero, up to 2 decimals.':!v?'Enter the full assessed value.':!t?'Enter the total paid.':'Basic + SEF − total paid'
+}
+let current=av
+function target(field){
+ current.removeAttribute('data-current')
+ current=field
+ current.setAttribute('data-current','')
+ $('next').textContent=field===total?'First field ↑':'Next →'
 }
 function reset(){
+ target(av)
  start.value=end.value=String(new Date().getFullYear())
  av.value=total.value=''
  update()
 }
 inputs.forEach((i,k)=>{
  i.addEventListener('input',update)
- i.onfocus=()=>i.select()
+ i.onfocus=()=>{target(i);i.select()}
  i.onkeydown=e=>{if(e.key==='Enter') inputs[k+1]?inputs[k+1].focus():i.blur()}
 })
+$('pad').onmousedown=e=>e.preventDefault()
+$('pad').onclick=e=>{
+ const btn=e.target.closest('button')
+ if(!btn)return
+ const key=btn.textContent
+ if(btn.id==='next'){
+  inputs[(inputs.indexOf(current)+1)%inputs.length].focus()
+  return
+ }
+ const field=current
+ let left=field.selectionStart,right=field.selectionEnd
+ field.focus()
+ if(key==='Clear')field.value=''
+ else{
+  if(key==='⌫'&&left===right)left=Math.max(0,left-1)
+  const insert=key==='⌫'?'':key
+  const value=field.value.slice(0,left)+insert+field.value.slice(right)
+  if((field===start||field===end)?(value.length>4||key==='.'):value.split('.').length>2){
+   field.setSelectionRange(left,right)
+   return
+  }
+  field.setRangeText(insert,left,right,'end')
+ }
+ update()
+}
 $('reset').onclick=reset
 reset()
 </script>
